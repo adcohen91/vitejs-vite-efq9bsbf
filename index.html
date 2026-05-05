@@ -1,0 +1,167 @@
+import React, { useMemo, useState } from "react";
+
+function optimizeMedication(med, diagnoses) {
+  const text = (v) => (v || "").toLowerCase();
+  const dx = diagnoses.join(" ").toLowerCase();
+
+  let suggested = "Keep current timing until reviewed";
+  let risks = [];
+  let reasons = [];
+  let questions = [];
+  let level = "Safe to discuss with doctor";
+
+  const sedating =
+    text(med.sideEffects).includes("drows") ||
+    text(med.name).includes("gabapentin");
+
+  const fallRisk =
+    dx.includes("parkinson") || dx.includes("fall") || sedating;
+
+  const stomach =
+    text(med.name).includes("nsaid") ||
+    text(med.purpose).includes("inflammation");
+
+  const diuretic = text(med.name).includes("diuretic");
+
+  if (sedating) {
+    suggested = "Evening / bedtime discussion";
+    risks.push("Drowsiness", "Fall risk");
+    reasons.push("May impair alertness and balance");
+    questions.push(
+      "Should this be shifted toward bedtime due to sedation?"
+    );
+    level = "Needs pharmacist review";
+  }
+
+  if (stomach) {
+    suggested += " + take with meals";
+    risks.push("GI irritation");
+    reasons.push("Food may reduce stomach irritation");
+    questions.push("Should this always be taken with food?");
+  }
+
+  if (diuretic) {
+    suggested = "Morning / early afternoon";
+    risks.push("Night urination", "Fall risk");
+    reasons.push("Avoid nighttime bathroom trips");
+    questions.push("Should this be taken earlier in the day?");
+  }
+
+  if (fallRisk) {
+    risks.push("High fall risk");
+    questions.push("Does this increase fall risk given my condition?");
+    level = "Do not change without prescriber approval";
+  }
+
+  return { suggested, risks, reasons, questions, level };
+}
+
+export default function App() {
+  const [diagnoses, setDiagnoses] = useState([
+    "Parkinson's",
+    "Fall risk",
+  ]);
+
+  const [meds, setMeds] = useState([
+    {
+      id: 1,
+      name: "Gabapentin",
+      dose: "300 mg",
+      frequency: "3x/day",
+      purpose: "Nerve pain",
+      sideEffects: "Drowsiness",
+    },
+  ]);
+
+  const [newMed, setNewMed] = useState({
+    name: "",
+    dose: "",
+    frequency: "",
+    purpose: "",
+    sideEffects: "",
+  });
+
+  const optimized = useMemo(
+    () =>
+      meds.map((m) => ({
+        ...m,
+        opt: optimizeMedication(m, diagnoses),
+      })),
+    [meds, diagnoses]
+  );
+
+  return (
+    <div style={{ padding: 20, fontFamily: "Arial" }}>
+      <h2>Prescriptions Optimizer</h2>
+
+      <h3>Diagnoses</h3>
+      {diagnoses.map((d) => (
+        <div key={d}>• {d}</div>
+      ))}
+
+      <h3>Add Medication</h3>
+      {Object.keys(newMed).map((k) => (
+        <input
+          key={k}
+          placeholder={k}
+          value={newMed[k]}
+          onChange={(e) =>
+            setNewMed({ ...newMed, [k]: e.target.value })
+          }
+          style={{ display: "block", marginBottom: 5 }}
+        />
+      ))}
+
+      <button
+        onClick={() =>
+          setMeds([...meds, { ...newMed, id: Date.now() }])
+        }
+      >
+        Add Medication
+      </button>
+
+      <h3>Optimization</h3>
+      {optimized.map((m) => (
+        <div
+          key={m.id}
+          style={{
+            border: "1px solid #ccc",
+            padding: 10,
+            marginTop: 10,
+          }}
+        >
+          <strong>{m.name}</strong> ({m.dose})
+
+          <div>
+            <b>Suggested:</b> {m.opt.suggested}
+          </div>
+
+          <div>
+            <b>Review Level:</b> {m.opt.level}
+          </div>
+
+          <div>
+            <b>Risks:</b>
+            {m.opt.risks.map((r) => (
+              <div key={r}>- {r}</div>
+            ))}
+          </div>
+
+          <div>
+            <b>Why:</b>
+            {m.opt.reasons.map((r) => (
+              <div key={r}>- {r}</div>
+            ))}
+          </div>
+
+          <div>
+            <b>Ask Doctor:</b>
+            {m.opt.questions.map((q) => (
+              <div key={q}>- {q}</div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
